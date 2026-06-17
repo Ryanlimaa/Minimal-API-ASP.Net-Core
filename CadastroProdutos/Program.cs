@@ -1,3 +1,4 @@
+using CadastroProdutos.Data;
 using CadastroProdutos.Models;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -9,6 +10,10 @@ builder.Services.AddOpenApi();
 // Adicionando Endpoints depois de instalar o Swagger
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
+
+var connectionString = builder.Configuration.GetConnectionString("Produto") ?? "Data Source = ProdutoM.db";
+
+builder.Services.AddSqlite<AppDbContext>(connectionString);
 
 var app = builder.Build();
 
@@ -23,22 +28,16 @@ if (app.Environment.IsDevelopment())
 
 app.UseHttpsRedirection();
 
-var produtos = new List<Produto>()
-{
-    new Produto() {Id = 1, Nome = "Notebook", Valor = 2500.00, Estoque = 10},
-    new Produto() {Id = 2, Nome = "Mouse", Valor = 100, Estoque = 20}
-};
-
 // Endpoint para listar todos os produtos
-app.MapGet("/produtos", () =>
+app.MapGet("/produtos", (AppDbContext db) =>
 {
-    return produtos;
+    return db.ProdutoM;
 });
 
 // Endpoint para buscar produtos por id
-app.MapGet("/produtos/{id}", (int id) =>
+app.MapGet("/produtos/{id}", (AppDbContext db, int id) =>
 {
-    var prod = produtos.FirstOrDefault(x => x.Id == id);
+    var prod = db.ProdutoM.FirstOrDefault(x => x.Id == id);
 
     return prod is not null
     ? Results.Ok(prod)
@@ -46,16 +45,19 @@ app.MapGet("/produtos/{id}", (int id) =>
 });
 
 // Endpoint para criar um novo produto
-app.MapPost("/produtos", (Produto novoProd) =>
+app.MapPost("/produtos", (Produto novoProd, AppDbContext db) =>
 {
-    produtos.Add(novoProd);
+    db.ProdutoM.Add(novoProd);
+
+    db.SaveChanges();
+
     return Results.Ok("Produto criado com sucesso!");
 });
 
 // Endpoint para atualizar um produto
-app.MapPut("/produtos/{id}", (int id, Produto prodAtualizado) =>
+app.MapPut("/produtos/{id}", (int id, Produto prodAtualizado, AppDbContext db) =>
 {
-    var prod = produtos.FirstOrDefault(x => x.Id == id);
+    var prod = db.ProdutoM.FirstOrDefault(x => x.Id == id);
 
     if (prod is null)
     {
@@ -67,20 +69,24 @@ app.MapPut("/produtos/{id}", (int id, Produto prodAtualizado) =>
     prod.Valor = prodAtualizado.Valor;
     prod.Estoque = prodAtualizado.Estoque;
 
+    db.SaveChanges();
+
     return Results.Ok(prod);
 });
 
 // Endpoint para deletar um produto
-app.MapDelete("/produtos/{id}", (int id) =>
+app.MapDelete("/produtos/{id}", (int id, AppDbContext db) =>
 {
-    var prod = produtos.FirstOrDefault(x => x.Id == id);
+    var prod = db.ProdutoM.FirstOrDefault(x => x.Id == id);
 
     if (prod is null)
     {
         return Results.NotFound($"Produto com Id {id} não encontrado!");
     }
 
-    produtos.Remove(prod);
+    db.ProdutoM.Remove(prod);
+
+    db.SaveChanges();
 
     return Results.Ok("Produto excluido com sucesso!");
 });
